@@ -37,7 +37,11 @@ while [[ "$#" -gt 1 ]]; do
   shift
 done
 
-command_exists mutool && command_exists pdftocairo && command_exists qpdf
+command_exists mutool && command_exists pdftocairo && command_exists qpdf && command_exists pdftotext
+
+count_replacement_chars() {
+  pdftotext "$1" - 2>/dev/null | grep -o $'\xef\xbf\xbd' | wc -l
+}
 
 clean_pdf() {
   tmp=$1.tmp.pdf
@@ -55,6 +59,7 @@ clean_pdf() {
   fi
 
   if ((do_conversion == 1)); then
+    cp "$tmp" "$tmp".cleaned
     # convert to PDF with pdftocairo (which is using poppler)
     if pdftocairo -pdf "$tmp" "$tmp".2; then
       mv "$tmp".2 "$tmp"
@@ -76,6 +81,16 @@ clean_pdf() {
     fi
   fi
 
+  # re-rendering can drop the fonts' unicode maps; keep the cleaned file if text degrades
+  if [ -f "$tmp".cleaned ]; then
+    if (($(count_replacement_chars "$tmp") > $(count_replacement_chars "$tmp".cleaned))); then
+      echo 'conversion damaged the text layer, keep the cleaned PDF'
+      mv "$tmp".cleaned "$tmp"
+    else
+      rm -f "$tmp".cleaned
+    fi
+  fi
+
   # only decrypt files it's needed
   if qpdf --is-encrypted "$tmp"; then
     qpdf --decrypt "$tmp" "$tmp".2 && mv "$tmp".2 "$tmp"
@@ -93,7 +108,7 @@ fi
 if [[ -d $input ]]; then
   # directory of PDFs
   command_exists parallel
-  export -f clean_pdf
+  export -f clean_pdf count_replacement_chars
   ALL_PDFS=$(mktemp)
   for f in $input/*.pdf; do echo $f >>$ALL_PDFS; done
   parallel --bar clean_pdf :::: "${ALL_PDFS}" ::: $check
