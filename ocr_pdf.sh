@@ -60,12 +60,9 @@ done
 # $1 file input, modify inplace
 # in $6 are the remaining args
 do_ocr() {
-  # macOS command is different
-  if [ "$(uname)" == "Darwin" ]; then
-    tmpdir=$(mktemp -d /tmp/foo.XXXXXXXXXX)
-  else
-    tmpdir=$(mktemp -d)
-  fi
+  local status=0
+  # next to the input, so Docker can mount it wherever the input lives (e.g. colima)
+  tmpdir=$(mktemp -d "$(dirname -- "$1")/.ocr.XXXXXXXXXX")
   cp $1 $tmpdir/
   fn=$(basename -- "$1")
   echo $fn
@@ -91,7 +88,9 @@ do_ocr() {
     opt="3 --jbig2-lossy"
   fi
 
-  docker run --rm -v "$tmpdir:/data" jbarlow83/ocrmypdf -l $5 --pdf-renderer hocr --output-type pdf --clean $force_txt $clean_txt $6 --optimize $opt /data/$fn /data/$fn.out.pdf && mv -f $tmpdir/$fn.out.pdf $1
+  docker run --rm -v "$tmpdir:/data" jbarlow83/ocrmypdf -l $5 --pdf-renderer hocr --output-type pdf --clean $force_txt $clean_txt $6 --optimize $opt /data/$fn /data/$fn.out.pdf && mv -f $tmpdir/$fn.out.pdf $1 || status=$?
+  rm -rf "$tmpdir"
+  return $status
 }
 
 if [[ $1 == /* ]]; then

@@ -47,11 +47,15 @@ reduce() {
   fi
 
   # 2. reduce PDF size, --use-pngout=no to speed things up
-  tmpdir=$(mktemp -d)
+  # next to the input, so Docker can mount it wherever the input lives (e.g. colima)
+  tmpdir=$(mktemp -d "$(dirname -- "$1")/.reduce.XXXXXXXXXX")
   cp "$1" "$tmpdir"/
   fn=$(basename -- "$1")
-  docker run --rm -v "$tmpdir:/workdir" -u "$(id -u):$(id -g)" ptspts/pdfsizeopt pdfsizeopt --use-pngout=no "$fn" "$fn".tmp
-  mv -f "$tmpdir"/"$fn".tmp "$1"
+  docker run --rm -v "$tmpdir:/workdir" -u "$(id -u):$(id -g)" ptspts/pdfsizeopt pdfsizeopt --use-pngout=no "$fn" "$fn".tmp &&
+    mv -f "$tmpdir"/"$fn".tmp "$1"
+  status=$?
+  rm -rf "$tmpdir"
+  return $status
 }
 
 if [[ -d $input ]]; then
