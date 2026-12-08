@@ -6,19 +6,20 @@ set -x
 # Common steps to create an OCRd, size-optimized PDF
 #
 # Usage:
-#   bash pipeline.sh [-l] [-o] folder_with_pdfs
+#   bash pipeline.sh [-l] [-o] [-k] folder_with_pdfs
 #
 # Arguments:
 #   -l or --language: language for OCR, defaults to `eng`
 #   -o or --optimize: level of file optimization, 0 to deactivate size optimization
 #                     1 should optimize without harm, 2 and 3 are compression the files harder
+#   -k or --keep-names: keep file names as they are instead of normalizing them with detox
 #
 # Please report issues at https://github.com/jfilter/pdf-scripts/issues
 #
 # GPLv3, Copyright (c) 2020 Johannes Filter
 ################################################################################
 
-lang='eng' && optimize=2
+lang='eng' && optimize=2 && keep_names=0
 while [[ "$#" -gt 1 ]]; do
   case $1 in
   -l | --language)
@@ -29,6 +30,7 @@ while [[ "$#" -gt 1 ]]; do
     optimize="$2"
     shift
     ;;
+  -k | --keep-names) keep_names=1 ;;
   *)
     echo "Unknown parameter passed: $1"
     exit 1
@@ -44,7 +46,11 @@ else
 fi
 
 echo '1. normalizing files'
-bash utils/normalize_files.sh "$input"
+if ((keep_names)); then
+  find "$input" -type f -print0 | xargs -0 chmod 0664
+else
+  bash utils/normalize_files.sh "$input"
+fi
 
 echo '2. repairing pdfs'
 bash repair_pdf.sh -c "$input"
